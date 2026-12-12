@@ -1,0 +1,107 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SOVEREIGN | 連邦執務室</title><meta name="description" content="A dynamic geopolitical and nation-building simulation game.">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1120px;padding:4vw;background:#0b171e;color:#eff3ed;font:15px/1.7 system-ui}header{background:repeating-radial-gradient(ellipse at 90% 115%,transparent 0 23px,#7dbeb92b 24px 25px),linear-gradient(120deg,#112430,#18504e);padding:5%;border-top:3px solid #dcbc7e}h1{font:clamp(27px,7vw,84px) Georgia;letter-spacing:.08em;margin:12px 0}small,h2{color:#e6c58d;letter-spacing:.09em}h2{font-size:16px}section,details{background:#12242e;padding:16px;margin:12px 0;border:1px solid #28404a;border-radius:6px}#metrics,.pair{display:grid;gap:8px;grid-template-columns:repeat(2,1fr)}article{background:#192f39;padding:12px;border-radius:4px}b{display:block;font-size:clamp(16px,2vw,23px);font-variant-numeric:tabular-nums}i{color:#8fdbcb;font:13px monospace}button,label,summary{cursor:pointer}button,label{display:inline-block;padding:10px 14px;border:none;border-radius:4px;background:#28505b;color:white;font:inherit;margin:3px 2px}button:first-of-type{background:#e6c58d;color:#10212a}textarea{width:100%;background:#091920;color:white;padding:12px;font:inherit;border:1px solid #45646a}p{white-space:pre-line}#alert{border-left:4px solid #ee976e}table{width:100%;text-align:center;background:#193d45}td{padding:6px;border:1px solid #446169}summary{color:#a4dbd3}@media(min-width:760px){#metrics{grid-template-columns:repeat(4,1fr)}}@media(max-width:650px){.pair{display:block}section{padding:10px}td{font-size:12px;padding:3px}}
+</style>
+<header><small>◆　連邦大統領府　 /　現代・リアリスティック</small><h1>SOVEREIGN</h1>アルデナ連邦共和国　｜　<span id="date"></span></header>
+<section id="alert"><h2>緊急案件</h2><p id="issue"></p></section>
+<h2>国家運営ダッシュボード　/　前月比</h2><div id="metrics"></div>
+<div class="pair"><section><h2>国内ニュース</h2><p id="home"></p></section><section><h2>国際ニュース</h2><p id="abroad"></p></section></div>
+<details><summary>世界地図・各国の指導者　／　西から東へ</summary><table id="map"></table><p>北方協約のヴァルクと海洋連合のセリアが海峡の通商規則を巡り対立。1989年の連邦解体後、ノルダとの国境は1998年の停戦線で凍結。中央海の東西を結ぶアルデナは中立を維持。南部は1962年の独立後も北の銀行団に資金を依存。</p><small>GDP（十億クラウン）・軍事指数・対自国関係（推定）</small><div id="atlas"></div></details>
+<section><h2>閣僚報告</h2><p id="brief"></p></section>
+<section><h2>政策進捗</h2><p id="projects"></p><details><summary>状態台帳・月次記録</summary><p id="log"></p></details></section>
+<section><h2>行動入力</h2><textarea id="order" placeholder="例　教育改革を進める"></textarea>
+<button onclick="submitOrder()">指示を提出</button><button onclick="advance(1)">1か月進む</button><button onclick="advance(12)">最長1年</button><button onclick="save()">セーブ</button><label>再開<input hidden type="file" accept=".json" onchange="restore(this)"></label><p id="reply" role="status"></p>
+<small>端末内の簡易版。1件ずつ語句で分類し、規模は標準化。自由な条件や未対応の指示はチャット版で裁定。月ごとに自動保存。金額は十億クラウン、率の差はポイント。年予算は現在の歳出ペース。</small></section>
+<script>
+const $=id=>document.getElementById(id),put=(id,v)=>$(id).textContent=v,cap=(n,a=0,b=100)=>Math.min(b,Math.max(a,n)),round=n=>Math.round(n*100)/100
+const world=[
+['ヴァルク',6200,94,-25,'党国・草原・祖霊祭・ガス｜オルン　強硬な統制派、輸出圏拡大'],
+['ノルダ',740,57,-39,'軍政・山岳・聖峰教・鉄｜レク　猜疑深い民族派、峠の領有'],
+['イリス',980,31,24,'議会制・湖畔・月教・木材｜ネア　慎重な緑派、森林保全'],
+['タリン',430,28,10,'公国・遊牧・天信仰・銅｜ウル　実利派、鉄道誘致'],
+['セリア',8100,96,36,'大統領制・海洋・光教・半導体｜リア　自由貿易派、海運主導'],
+['アルデナ',1200,52,0,'連邦制・河港・多宗教・精密機械｜あなた'],
+['ミレア',690,33,48,'立憲王制・島嶼・潮教・魚｜エマ　協調派、漁業権確保'],
+['オスラ',1800,62,5,'商人評議制・港市・世俗・金融｜ゼン　規制緩和派、決済独占'],
+['ベルン',880,40,30,'農民共和制・平原・地母教・麦｜ノア　保護派、農価維持'],
+['サファ',1520,60,19,'王政・砂漠・日輪教・原油｜アズ　保守派、長期契約'],
+['ルメル',315,24,8,'自治州連合・密林・精霊信仰・ゴム｜ミナ　分権派、債務軽減'],
+['カディア',510,38,-8,'神政・高原・星教・リチウム｜サイ　改革派、国内加工']
+]
+const titles='人口（万人） GDP 成長率% 年間歳出 年間赤字 債務 失業率% 物価上昇率% 支持率% 安定度 治安 軍事力 技術力 エネルギー% 食料% 外交力'.split(' ')
+let s=JSON.parse(localStorage.getItem('sov1')||'null')||{version:1,t:0,x:[3200,1200,1.2,384,24,840,7,4.8,46,61,68,52,63,42,87,54],old:[3199,1198.8,1.3,384,23.64,838,6.9,4.5,48,62,68,52,63,42,87,54],w:world,tax:.3,base:384,p:[],log:[],issue:'燃料',home:'北部工業地帯で夜勤短縮。家計の暖房費が上昇。',foreign:'ヴァルク国営ガスが来月分の価格を18%引き上げ。',risk:0}
+const date=()=>2032+Math.floor(s.t/12)+'年'+(s.t%12+1)+'月'
+function draw(){
+put('date',date());put('issue',s.end||({燃料:'ガス契約が月末に失効。サファとの代替契約、補助、または静観を指示してください。',騒乱:'抗議が拡大。雇用対策または静観を判断してください。',金融:'国債入札が低調。財政方針または静観を指示してください。',国境:'ノルダが停戦協議を中断。交渉または静観を指示してください。'}[s.issue]||'保留案件なし'))
+$('metrics').innerHTML=titles.map((a,i)=>{let d=round(s.x[i]-s.old[i]);return '<article>'+a+'<b>'+Number(s.x[i]).toLocaleString('ja-JP')+'</b><i>'+(d>0?'+':'')+d+'</i></article>'}).join('')
+put('home',s.home);put('abroad',s.foreign)
+$('map').innerHTML=Array.from({length:3},(_,i)=>'<tr>'+world.slice(i*4,i*4+4).map(c=>'<td>'+c[0]+'</td>').join('')+'</tr>').join('')
+put('atlas',s.w.map(([n,g,m,r,b])=>n+'　'+g+' / '+m+' / '+(n==='アルデナ'?'自国':r)+'\n'+b).join('\n\n'));$('atlas').style.whiteSpace='pre-line'
+put('brief','財務相ケル「赤字はGDP比'+round(100*s.x[4]/s.x[1])+'%。'+(s.x[4]>30?'新規支出の凍結を':'時限措置に限定を')+'」\n労働相ユナ「失業率'+s.x[6]+'%。雇用を優先すべきです」\n民間支持率調査 '+cap(Math.round(s.x[8]+3*Math.cos(s.t)))+'%（標本誤差±3pt）')
+put('projects',s.p.map(p=>p.name+'　残り'+p.left+'か月／月額'+p.cost+'　'+p.desc).join('\n')||'新規事業なし')
+put('log',s.log.slice().reverse().join('\n')||'就任時点');localStorage.setItem('sov1',JSON.stringify(s))}
+const rules=[
+[/静観|見送/,'静観',0,0,'現状維持',{}],
+[/サファ.*契約|代替契約/,'代替契約',6,1,'調達費増・供給安定',{7:-1,15:1}],
+[/補助|給付/,'補助',3,2,'家計支援・需要増',{8:4,7:.3}],
+[/増税/,'増税',1,0,'税率+1pt・消費減',{8:-5,2:-.4}],
+[/減税/,'減税',1,0,'税率−1pt・需要増',{2:.5,7:.4,8:3}],
+[/教育|研究|技術/,'研究教育',12,1,'技術向上・人材流出の抑制',{12:5,2:.6}],
+[/発電|エネルギー|太陽光/,'発電',10,2,'自給率向上・用地摩擦',{13:10,9:-2}],
+[/農|食料/,'農業',6,1,'食料増・水利用競合',{14:7,9:-1}],
+[/雇用|産業|投資|鉄道/,'産業',6,2,'雇用増・資材高',{6:-2,7:.5,2:.7}],
+[/交渉|外交|条約|貿易/,'交渉',2,.2,'関係改善・市場開放',{15:3,2:.2}],
+[/軍|防衛/,'防衛',8,2,'軍事力増・隣国警戒',{11:5,15:-2}],
+[/汚職|治安|司法/,'監査',5,.5,'治安改善・政界反発',{10:6,8:-2}],
+[/憲法|改憲/,'改憲',9,.5,'行政改革・社会分断',{15:2,9:-5}]]
+function submitOrder(){
+let a=$('order').value.trim();if(a==='セーブ')return save()
+if(s.end)return
+let r=rules.find(q=>q[0].test(a));if(!r)return put('reply','判定できません。教育、発電、農業、増税、交渉など目的を明記してください。')
+let [,name,left,cost,desc,e]=r,x=s.x,target=s.w.findIndex((c,i)=>i!==5&&a.includes(c[0]))
+if(name==='代替契約')target=9
+let why=!left?'':s.p.some(p=>p.name===name)?'同種の案件が進行中':s.p.length>=Math.floor(x[12]/20)+1?'行政能力不足':name==='改憲'&&x[8]<67?'議会の特別多数を確保できず':name==='交渉'&&target<0?'国名を指定してください':target>=0&&s.w[target][3]+x[15]<10?'相手国が拒否':cost&&x[5]>x[1]*1.1?'資金調達難':x[8]+x[9]<65&&cost>1?'議会が否決':''
+if(!why){if(left)s.p.push({name,left,cost,desc,e,target});if(!left||({燃料:['補助','代替契約'],騒乱:['産業','補助'],金融:['増税','減税'],国境:['交渉']}[s.issue]||[]).includes(name)&&(s.issue!=='国境'||target===1))s.issue='';$('order').value=''}
+let msg=a+' → '+(why||name+' 受理');s.log.push(date()+' '+msg);put('reply',msg);draw()}
+function advance(n){
+if(s.issue||s.end)return put('reply','緊急案件を先に判断してください。')
+put('reply','')
+while(n--&&!s.issue&&!s.end){
+let x=s.x;s.old=x.slice();s.t++;let news=[],foreign=[],cost=0,shock=s.t===1?(s.p.some(p=>p.name==='代替契約')?.2:1.4):0
+if(shock)news.push('燃料改定で物価に+'+shock+'pt')
+for(let p of s.p){cost+=p.cost;if(--p.left===0){
+for(let k in p.e)x[k]+=p.e[k]
+if(p.name==='増税'||p.name==='減税')s.tax=cap(s.tax+(p.name==='増税'?.01:-.01),.1,.55)
+if(['代替契約','交渉'].includes(p.name))s.w[p.target][3]+=9
+if(p.name==='防衛')s.w[1][3]-=6
+news.push(p.name+'完了・'+p.desc)}}
+s.p=s.p.filter(p=>p.left)
+for(let [i,c] of s.w.entries()){if(i===5)continue
+let g=(Math.random()-.32)*.008+(i===0?shock*.003:0)
+c[1]=Math.round(c[1]*(1+g));c[3]=cap(c[3]+Math.round(Math.random()*2-1),-100,100)
+if(i===1&&c[3]<-45&&!s.issue){s.issue='国境';foreign.push('停戦協議が中断');c[3]+=3}
+if(i===s.t%12)foreign.push(c[0]+'の生産指数が前月比'+round(g*100)+'%')}
+if(Math.random()<.025){news.push('洪水で農地浸水');x[14]-=4;x[2]-=.6}
+if(x[10]<55&&Math.random()<.2){news.push('内部告発で汚職発覚');x[8]-=5}
+if(x[12]>65&&Math.random()<.1){news.push('新興企業が特許取得');x[2]+=.5}
+x[7]=cap(x[7]*.89+.22+shock+(87-x[14])*.012+(42-x[13])*.009,-3,40)
+x[2]=cap(.87*x[2]+.26+.012*(x[12]-63)-.07*(x[7]-3)+.01*(x[9]-60)-Math.max(0,x[5]/x[1]-.8),-15,12)
+x[1]*=1+x[2]/1200;x[0]*=1+(.4-s.t*.003+(x[9]-60)*.02)/1200
+x[6]=cap(x[6]+(1.4-x[2])*.09+(6-x[6])*.03,1,45)
+x[3]=s.base+12*cost+.03*(x[5]-840);x[4]=x[3]-x[1]*s.tax;x[5]+=x[4]/12
+x[8]+=(54-x[8])*.05+(6-x[6])*.3+(3-x[7])*.5
+x[9]+=(x[8]+x[10]-2*x[9])*.05;x[10]+=(x[9]+7-x[10])*.08
+for(let i=8;i<16;i++)x[i]=cap(x[i])
+s.x=x.map(round);s.w[5][1]=s.x[1];s.w[5][2]=s.x[11]
+if(x[9]<20)s.end='政権崩壊'
+else if(x[8]<15&&x[11]>60)s.end='軍部が政権を掌握'
+else if(s.t%48===0&&x[8]<45)s.end='総選挙で敗北'
+else if(x[9]<40&&!s.p.some(p=>p.name==='産業'))s.issue='騒乱'
+else if(x[5]>x[1]&&s.t%6===0)s.issue='金融'
+s.home=news.join('。')||'統計局が月次指標を更新。政策支出 '+round(cost)
+s.foreign=foreign.join('。')||'中央海通商機構が各国の生産統計を更新'
+s.log.push(date()+' '+s.home+' '+s.foreign+'／支出 '+round(cost)+'／債務 '+s.x[5]);draw()}}
+function save(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='SOVEREIGN-'+date()+'.json';a.click()}
+async function restore(input){try{let v=JSON.parse(await input.files[0].text());if(v.version!==1||v.x.length!==16||v.w.length!==12||!v.x.every(Number.isFinite))throw Error();if(confirm('現在の台帳を置き換えますか？')){let prev=s;try{s=v;draw()}catch(e){s=prev;draw();throw e}}}catch{put('reply','保存形式を確認してください。')}}
+draw()
+</script></html>
